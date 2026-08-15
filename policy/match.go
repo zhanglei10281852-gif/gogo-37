@@ -160,9 +160,7 @@ func matchStringMap(conditions map[string]StringCondition, values map[string]str
 		if condition.Present != nil && *condition.Present != present {
 			return false
 		}
-		if !present {
-			value = ""
-		}
+		condition.Present = nil
 		if !condition.matches(value) {
 			return false
 		}
