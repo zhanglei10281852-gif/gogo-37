@@ -71,6 +71,19 @@ func (c Condition) matches(input matchInput) bool {
 }
 
 func (c StringCondition) matches(value string) bool {
+	// Plain string fields always carry a value, so "present" means non-empty.
+	if c.Present != nil && *c.Present != (value != "") {
+		return false
+	}
+	return c.matchesValue(value)
+}
+
+// matchesValue evaluates Equals, OneOf, NotOneOf, Prefixes, Suffixes, and
+// Patterns without consulting Present. Callers that possess real presence
+// information (map keys via matchStringMap) enforce Present themselves and call
+// this directly, so a present-but-empty value is never confused with a missing
+// key.
+func (c StringCondition) matchesValue(value string) bool {
 	candidate := value
 	equals := c.Equals
 	if c.IgnoreCase {
@@ -86,9 +99,6 @@ func (c StringCondition) matches(value string) bool {
 		if candidate == normalize(excluded) {
 			return false
 		}
-	}
-	if c.Present != nil && *c.Present != (value != "") {
-		return false
 	}
 	positiveCount := 0
 	positiveMatch := false
@@ -157,13 +167,16 @@ func (c SetCondition) matches(values []string) bool {
 func matchStringMap(conditions map[string]StringCondition, values map[string]string) bool {
 	for key, condition := range conditions {
 		value, present := values[key]
+		// Presence for map entries means the key exists, which is distinct
+		// from an empty value; enforce it from real key existence here so an
+		// empty-but-present value is never confused with a missing key.
 		if condition.Present != nil && *condition.Present != present {
 			return false
 		}
 		if !present {
 			value = ""
 		}
-		if !condition.matches(value) {
+		if !condition.matchesValue(value) {
 			return false
 		}
 	}
